@@ -8,8 +8,6 @@ import { aiEnabled, triageIssue, assistAdmin, summarizeTrends, streamChat, AIUna
 
 const router = express.Router();
 
-router.get("/status", (req, res) => res.json({ enabled: aiEnabled() }));
-
 router.use(requireAuth);
 router.use(rateLimit({ windowMs: 60 * 1000, limit: 20, keyGenerator: (req) => req.user.id, standardHeaders: true, legacyHeaders: false }));
 

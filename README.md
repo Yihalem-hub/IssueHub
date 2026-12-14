@@ -50,10 +50,21 @@ npm start        # the API server also serves the built app on PORT (default 500
 
 Set `CLIENT_ORIGIN` if the frontend is hosted on a different origin than the API, and `REACT_APP_API_URL` at build time to point the frontend at it.
 
+## Deploying to Vercel
+
+`vercel.json` builds the React app as static files and runs the API as a serverless function (`api/index.js`).
+
+1. In MongoDB Atlas, go to Network Access and allow `0.0.0.0/0` (Vercel has no fixed IP addresses).
+2. In the Vercel project settings, set the environment variables `MONGO_URI`, `JWT_SECRET`, and optionally `ANTHROPIC_API_KEY`.
+3. Deploy with `npx vercel --prod`, or connect the GitHub repo in the Vercel dashboard.
+
 ## Project layout
 
 ```
+api/index.js              Vercel serverless entry (wraps backend/app.js)
 backend/
+  app.js                  Express app
+  server.js               local server (npm start / npm run dev)
   config/departments.js   single list of departments, statuses, priorities
   models/                 User, Issue
   routes/                 auth, issues, ai
