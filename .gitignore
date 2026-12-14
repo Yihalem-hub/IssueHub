@@ -1,0 +1,17 @@
+# dependencies
+node_modules/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# build output
+frontend/build/
+coverage/
+
+# logs / OS
+npm-debug.log*
+*.log
+.DS_Store
+Thumbs.db

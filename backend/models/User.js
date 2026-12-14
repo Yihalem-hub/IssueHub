@@ -1,43 +1,29 @@
-// backend/models/User.js
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
 const userSchema = new mongoose.Schema(
   {
-    email: {
-      type: String,
-      required: true,
-      unique: true,
-    },
-    password: {
-      type: String,
-      required: true,
-    },
-    role: {
-      type: String,
-      enum: ["student", "admin"],
-      default: "student", // Default role will be student
-    },
+    // Students log in with their student ID (e.g. s0000001234); admins with any username.
+    username: { type: String, required: true, unique: true, trim: true, lowercase: true },
+    fullName: { type: String, trim: true, default: "" },
+    email: { type: String, trim: true, lowercase: true, default: "" },
+    password: { type: String, required: true, minlength: 8 },
+    role: { type: String, enum: ["student", "admin"], default: "student" },
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true }
 );
 
-// Hash the password before saving the user
-userSchema.pre("save", async function (next) {
-  if (!this.isModified("password")) {
-    return next();
-  }
-  this.password = await bcrypt.hash(this.password, 10);
-  next();
+userSchema.pre("save", async function hashPassword() {
+  if (!this.isModified("password")) return;
+  this.password = await bcrypt.hash(this.password, 12);
 });
 
-// Method to compare passwords during login
-userSchema.methods.comparePassword = function (password) {
-  return bcrypt.compare(password, this.password);
+userSchema.methods.comparePassword = function comparePassword(candidate) {
+  return bcrypt.compare(candidate, this.password);
 };
 
-const User = mongoose.model("User", userSchema);
+userSchema.methods.toPublic = function toPublic() {
+  return { id: this._id, username: this.username, fullName: this.fullName, email: this.email, role: this.role };
+};
 
-export default User;
+export default mongoose.model("User", userSchema);

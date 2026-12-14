@@ -1,128 +1,63 @@
-import React, { useState } from "react";
-import { Routes, Route, useNavigate } from "react-router-dom";
-import HomePage from "./components/HomePage";
-import Sidebar from "./components/Sidebar";
+import React, { useEffect, useState } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useAuth } from "./context/AuthContext";
 import Navbar from "./components/Navbar";
-import UniversityAdministrationForm from "./components/UniversityAdministrationForm";
-import AcademicDepartmentsForm from "./components/AcademicDepartmentsForm";
-import StudentAffairsForm from "./components/StudentAffairsForm";
-import RegistrarForm from "./components/RegistrarForm";
-import FacilitiesManagementForm from "./components/FacilitiesManagementForm";
-import ITSupportForm from "./components/ITSupportForm";
-import FinancialAidForm from "./components/FinancialAidForm";
-import CareerServicesForm from "./components/CareerServicesForm";
-import StudentGovernanceForm from "./components/StudentGovernanceForm";
-import HealthServicesForm from "./components/HealthServicesForm";
-import SecurityForm from "./components/SecurityForm";
-import LibraryServicesForm from "./components/LibraryServicesForm";
-import InternationalOfficeForm from "./components/InternationalOfficeForm";
-import DisciplinaryCommitteeForm from "./components/DisciplinaryCommitteeForm";
-import HumanResourcesForm from "./components/HumanResourcesForm";
-import AlumniRelationsForm from "./components/AlumniRelationsForm";
-import FaqPage from "./components/FaqPage"; // FAQ page
-import AdminDashboard from "./components/AdminDashboard"; // Admin dashboard
-import Login from "./components/Login"; // Login page
-import "./App.css";
+import Sidebar from "./components/Sidebar";
+import HomePage from "./components/HomePage";
+import Login from "./components/Login";
+import Register from "./components/Register";
+import ReportIssue from "./components/ReportIssue";
+import MyIssues from "./components/MyIssues";
+import AdminDashboard from "./components/AdminDashboard";
+import FaqPage from "./components/FaqPage";
+import ChatAssistant from "./components/ChatAssistant";
+import NotFound from "./components/NotFound";
+
+function RequireAuth({ children, admin = false }) {
+  const { user, isAdmin } = useAuth();
+  const location = useLocation();
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (admin && !isAdmin) return <Navigate to="/" replace />;
+  return children;
+}
 
 function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false); // State to track if user is logged in
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Sidebar state
+  const { user, loading } = useAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const location = useLocation();
 
-  const navigate = useNavigate();
+  useEffect(() => setSidebarOpen(false), [location.pathname]);
 
-  // Toggle Sidebar
-  const handleSidebarToggle = () => {
-    setIsSidebarOpen(!isSidebarOpen);
-  };
+  if (loading) return <div className="page-loader">Loading…</div>;
 
-  // Handle logout
-  const handleLogout = () => {
-    setIsLoggedIn(false); // Set logged in state to false
-    navigate("/login"); // Redirect to login page
-  };
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/register" element={<Register />} />
+        <Route path="*" element={<Login />} />
+      </Routes>
+    );
+  }
 
   return (
     <div className="app">
-      {/* Show Login page if not logged in */}
-      {!isLoggedIn ? (
-        <Login onLogin={() => setIsLoggedIn(true)} />
-      ) : (
-        <>
-          {/* If logged in, show Navbar and Sidebar */}
-          <Navbar
-            onLogout={handleLogout}
-            onSidebarToggle={handleSidebarToggle}
-          />
-          <Sidebar isOpen={isSidebarOpen} />
-          <div className={`content ${isSidebarOpen ? "shifted" : ""}`}>
-            <Routes>
-              {/* Public Pages */}
-              <Route path="/" element={<HomePage />} />
-              <Route path="/faq" element={<FaqPage />} />
-
-              {/* Department-specific report forms */}
-              <Route
-                path="/report/university-administration"
-                element={<UniversityAdministrationForm />}
-              />
-              <Route
-                path="/report/academic-departments"
-                element={<AcademicDepartmentsForm />}
-              />
-              <Route
-                path="/report/student-affairs"
-                element={<StudentAffairsForm />}
-              />
-              <Route path="/report/registrar" element={<RegistrarForm />} />
-              <Route
-                path="/report/facilities-management"
-                element={<FacilitiesManagementForm />}
-              />
-              <Route path="/report/it-support" element={<ITSupportForm />} />
-              <Route
-                path="/report/financial-aid"
-                element={<FinancialAidForm />}
-              />
-              <Route
-                path="/report/career-services"
-                element={<CareerServicesForm />}
-              />
-              <Route
-                path="/report/student-governance"
-                element={<StudentGovernanceForm />}
-              />
-              <Route
-                path="/report/health-services"
-                element={<HealthServicesForm />}
-              />
-              <Route path="/report/security" element={<SecurityForm />} />
-              <Route
-                path="/report/library-services"
-                element={<LibraryServicesForm />}
-              />
-              <Route
-                path="/report/international-office"
-                element={<InternationalOfficeForm />}
-              />
-              <Route
-                path="/report/disciplinary-committee"
-                element={<DisciplinaryCommitteeForm />}
-              />
-              <Route
-                path="/report/human-resources"
-                element={<HumanResourcesForm />}
-              />
-              <Route
-                path="/report/alumni-relations"
-                element={<AlumniRelationsForm />}
-              />
-
-              {/* Admin Dashboard - Now available for everyone */}
-              <Route path="/admin-dashboard" element={<AdminDashboard />} />
-            </Routes>
-          </div>
-        </>
-      )}
+      <Navbar onMenu={() => setSidebarOpen((o) => !o)} />
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <main className="content">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/faq" element={<FaqPage />} />
+          <Route path="/report" element={<RequireAuth><ReportIssue /></RequireAuth>} />
+          <Route path="/report/:slug" element={<RequireAuth><ReportIssue /></RequireAuth>} />
+          <Route path="/my-reports" element={<RequireAuth><MyIssues /></RequireAuth>} />
+          <Route path="/admin" element={<RequireAuth admin><AdminDashboard /></RequireAuth>} />
+          <Route path="/admin-dashboard" element={<Navigate to="/admin" replace />} />
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/register" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
+      <ChatAssistant />
     </div>
   );
 }

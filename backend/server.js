@@ -1,45 +1,64 @@
+import "dotenv/config";
 import express from "express";
 import mongoose from "mongoose";
-import dotenv from "dotenv";
 import cors from "cors";
+import helmet from "helmet";
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import authRoutes from "./routes/auth.js";
 import issueRoutes from "./routes/issues.js";
-import adminRoutes from "./routes/admin.js";
-import { authRoutes } from "./routes/auth.js";
+import aiRoutes from "./routes/ai.js";
+import { DEPARTMENTS, STATUSES, PRIORITIES } from "./config/departments.js";
+import { aiEnabled } from "./services/ai.js";
+import { migrateLegacyData } from "./scripts/migrate.js";
 
-dotenv.config(); // Load environment variables from .env file
+for (const key of ["MONGO_URI", "JWT_SECRET"]) {
+  if (!process.env[key]) {
+    console.error(`Missing ${key}. Copy backend/.env.example to backend/.env and fill it in.`);
+    process.exit(1);
+  }
+}
 
 const app = express();
+const here = path.dirname(fileURLToPath(import.meta.url));
+const origins = (process.env.CLIENT_ORIGIN || "http://localhost:3000").split(",").map((s) => s.trim());
 
-app.use(cors());
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(cors({ origin: origins }));
+app.use(express.json({ limit: "100kb" }));
 
-// Middleware to parse JSON requests
-app.use(express.json());
+app.get("/api/health", (req, res) => res.json({ ok: true, db: mongoose.connection.readyState === 1, ai: aiEnabled() }));
+app.get("/api/departments", (req, res) => res.json({ departments: DEPARTMENTS, statuses: STATUSES, priorities: PRIORITIES }));
+app.use("/api/auth", authRoutes);
+app.use("/api/issues", issueRoutes);
+app.use("/api/ai", aiRoutes);
+app.use("/api", (req, res) => res.status(404).json({ message: "Not found." }));
 
-// Use the issue routes
-app.use('/api/issues', issueRoutes);
+// In production, serve the built React app from the same server.
+const buildDir = path.join(here, "..", "frontend", "build");
+if (fs.existsSync(buildDir)) {
+  app.use(express.static(buildDir));
+  app.get(/^(?!\/api).*/, (req, res) => res.sendFile(path.join(buildDir, "index.html")));
+}
 
-// Use the admin routes for administrators
-app.use('/api/admin', adminRoutes);
-
-// Use the auth routes
-app.use('/api/auth', authRoutes);
-
-// MongoDB connection
-mongoose.connect(process.env.MONGO_URI, {
-
-  tls: true,  // Explicitly enable TLS
-  tlsAllowInvalidCertificates: true,  // Allow invalid certificates temporarily (for testing only)
-})
-  .then(() => console.log("MongoDB connected"))
-  .catch((err) => console.error("MongoDB connection error:", err));
-
-// Simple route to check if the server is working
-app.get("/", (req, res) => {
-  res.send("Server is running");
+// Express 5 forwards async errors here.
+app.use((err, req, res, next) => {
+  console.error(err);
+  if (res.headersSent) return next(err);
+  if (err.name === "ValidationError") return res.status(400).json({ message: err.message });
+  res.status(500).json({ message: "Something went wrong. Please try again." });
 });
 
-// Start server
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
+mongoose
+  .connect(process.env.MONGO_URI)
+  .then(async () => {
+    console.log("MongoDB connected");
+    await migrateLegacyData();
+    app.listen(PORT, () => console.log(`API listening on http://localhost:${PORT} (AI ${aiEnabled() ? "enabled" : "disabled"})`));
+  })
+  .catch((err) => {
+    console.error("MongoDB connection error:", err.message);
+    process.exit(1);
+  });

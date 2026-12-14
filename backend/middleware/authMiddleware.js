@@ -1,21 +1,28 @@
-// backend/middleware/authMiddleware.js
 import jwt from "jsonwebtoken";
+import User from "../models/User.js";
 
-const authMiddleware = (req, res, next) => {
-  const token = req.headers.authorization?.split(" ")[1]; // Get token from 'Authorization' header
-
-  if (!token) {
-    return res.status(401).json({ message: "No token provided" });
+export function requireAuth(req, res, next) {
+  const [scheme, token] = (req.headers.authorization || "").split(" ");
+  if (scheme !== "Bearer" || !token) {
+    return res.status(401).json({ message: "Please log in to continue." });
   }
-
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET); // Verify the token
-    req.user = decoded; // Attach user info to request
-    next(); // Proceed to the next middleware/route handler
-  } catch (err) {
-    console.error(err);
-    res.status(401).json({ message: "Invalid or expired token" });
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch {
+    res.status(401).json({ message: "Your session has expired. Please log in again." });
   }
-};
+}
 
-export default authMiddleware;
+// Checks the role in the database, not just the token, so revoking admin
+// rights takes effect immediately rather than when the token expires.
+export async function requireAdmin(req, res, next) {
+  const user = await User.findById(req.user?.id).select("role").lean();
+  if (user?.role !== "admin") {
+    return res.status(403).json({ message: "Administrator access required." });
+  }
+  req.user.role = "admin";
+  next();
+}
+
+export default requireAuth;

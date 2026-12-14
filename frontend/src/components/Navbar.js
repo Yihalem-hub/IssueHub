@@ -1,33 +1,44 @@
 import React from "react";
-import { Link, useNavigate } from "react-router-dom"; // For redirection
-import "../styles/Navbar.css";
+import { NavLink, useNavigate } from "react-router-dom";
+import { FaBars, FaSignOutAlt } from "react-icons/fa";
+import { useAuth } from "../context/AuthContext";
+import Logo from "../assets/logo1.png";
 
-const Navbar = ({ onLogout }) => {
-  const navigate = useNavigate(); // For redirecting after logout
+const Navbar = ({ onMenu }) => {
+  const { user, isAdmin, logout } = useAuth();
+  const navigate = useNavigate();
 
   const handleLogout = () => {
-    onLogout(); // Trigger the logout function passed as prop
-    navigate("/login"); // Redirect to login page after logout
+    logout();
+    navigate("/login");
   };
 
   return (
-    <nav className="navbar">
-      <h2>University Issue Reporting Platform</h2>
-      <ul>
-        <li>
-          <Link to="/">Home</Link>
-        </li>
-        <li>
-          <Link to="/faq">FAQ</Link>
-        </li>
-         <li>
-          <Link to="/admin-dashboard">Admin Dashboard</Link>
-        </li>
-        <li>
-          <Link to="/login" onClick={handleLogout}>Logout</Link>
-        </li>
-      </ul>
-    </nav>
+    <header className="navbar">
+      <button className="icon-btn" onClick={onMenu} aria-label="Toggle departments menu">
+        <FaBars />
+      </button>
+      <NavLink to="/" className="brand">
+        <img src={Logo} alt="" />
+        <span>IssueHub</span>
+      </NavLink>
+      <nav className="nav-links">
+        <NavLink to="/" end>Home</NavLink>
+        <NavLink to="/report">Report</NavLink>
+        <NavLink to="/my-reports">My reports</NavLink>
+        <NavLink to="/faq">FAQ</NavLink>
+        {isAdmin && <NavLink to="/admin">Dashboard</NavLink>}
+      </nav>
+      <div className="nav-user">
+        <span className="nav-username" title={user.username}>
+          {user.fullName || user.username}
+          {isAdmin && <span className="badge badge-admin">Admin</span>}
+        </span>
+        <button className="btn btn-ghost" onClick={handleLogout}>
+          <FaSignOutAlt /> <span className="hide-sm">Log out</span>
+        </button>
+      </div>
+    </header>
   );
 };
 
